@@ -132,6 +132,7 @@ jobs:
           printf 'SHERPA_ONNX_ARCHIVE_DIR=%s\n' "$archive_dir" >> "$GITHUB_ENV"
 
       - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
 
   desktop-macos:
     name: Clipy Local (macOS)
@@ -202,8 +203,7 @@ jobs:
       - name: Desktop script tests
         run: node --test scripts/*.test.mjs
 
-  # Compile check only: Clipy Local does not record on Linux yet, so there is
-  # nothing to run. Uses the distribution's FFmpeg (6.1 on Ubuntu 24.04).
+  # Build and test against the distribution's FFmpeg (6.1 on Ubuntu 24.04).
   desktop-linux:
     name: Clipy Local (Linux compile)
     needs: changes
@@ -237,13 +237,13 @@ jobs:
           workspaces: desktop/src-tauri -> target
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      # Tauri's Linux prerequisites, ALSA for cpal, and FFmpeg's development
-      # files for ffmpeg-sys-next. desktop/README.md lists the same packages.
+      # Tauri's Linux prerequisites, ALSA for cpal, FFmpeg development files
+      # for ffmpeg-sys-next, and ffprobe for the encoder tests.
       - name: Install system packages
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libclang-dev \
+            build-essential pkg-config libclang-dev ffmpeg \
             libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
             libasound2-dev \
             libavcodec-dev libavdevice-dev libavfilter-dev libavformat-dev libavutil-dev libswresample-dev libswscale-dev
@@ -260,9 +260,9 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo check --locked
 
-      - name: Check the unsupported capture response
+      - name: Rust tests
         working-directory: desktop/src-tauri
-        run: cargo test --locked --lib commands::linux_capture_reports_unsupported_in_the_picker_and_preflight -- --exact
+        run: cargo test --locked --lib --bins
 
   desktop-windows:
     name: Clipy Local (Windows)
